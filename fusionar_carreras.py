@@ -7,6 +7,7 @@ Uso:
 
 import argparse
 import os
+import re
 import time
 from datetime import date
 
@@ -67,7 +68,28 @@ def clave_titulo(titulo):
     return ' '.join(palabra for palabra in limpio.split() if not (len(palabra) == 4 and palabra.startswith('20') and palabra.isdigit()))
 
 
+PALABRAS_GENERICAS = {
+    'san', 'silvestre', 'carrera', 'carreras', 'popular', 'navidad', 'marcha', 'ciudad', 'edicion', 'ed', 'solidaria', 'solidario',
+    'de', 'del', 'la', 'el', 'los', 'las', 'y', 'en', 'a', 'al',
+}
+NUMERO_ROMANO = re.compile(r'^[ivxlcdm]+$')
+
+
+def palabras_distintivas(titulo):
+    """Lo que distingue a una carrera de otra: el título sin palabras genéricas ('San Silvestre',
+    'Carrera', 'Ciudad de'...), números de edición ni ordinales ('XVII', '12ª', '3º')."""
+    return ' '.join(
+        palabra for palabra in clave_titulo(titulo).split()
+        if palabra not in PALABRAS_GENERICAS and not NUMERO_ROMANO.match(palabra) and not any(c.isdigit() for c in palabra)
+    )
+
+
 def es_la_misma(titulo_a, titulo_b):
+    # Se comparan solo las palabras que distinguen a la carrera (normalmente el sitio): con el título entero,
+    # 'San Silvestre Ciudad de Lorca' y '... de Molina de Segura' se parecen mucho por lo genérico que comparten.
+    distintivas_a, distintivas_b = palabras_distintivas(titulo_a), palabras_distintivas(titulo_b)
+    if distintivas_a and distintivas_b:
+        return fuzz.token_sort_ratio(distintivas_a, distintivas_b) > UMBRAL_DUPLICADO
     return fuzz.token_sort_ratio(clave_titulo(titulo_a), clave_titulo(titulo_b)) > UMBRAL_DUPLICADO
 
 
